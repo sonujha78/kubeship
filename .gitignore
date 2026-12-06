@@ -1,0 +1,27 @@
+# Build output
+bin/
+dist/
+tmp/
+
+# Go
+*.test
+*.out
+coverage.*
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig*
+
+# Scan and load test output
+trivy-report.*
+loadtest/results/
+
+# Editors and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
