@@ -30,3 +30,29 @@ tools-check: ## Verify that all required tools are installed
 >   fi; \
 > done; \
 > exit $$missing
+
+APP_DIR := app
+
+.PHONY: tidy
+tidy: ## Sync go.mod and go.sum with the code
+> cd $(APP_DIR) && go mod tidy
+
+.PHONY: fmt
+fmt: ## Format Go code
+> cd $(APP_DIR) && gofmt -w .
+
+.PHONY: lint-go
+lint-go: ## Run golangci-lint on the Go code
+> cd $(APP_DIR) && golangci-lint run ./...
+
+.PHONY: test
+test: ## Run unit tests with the race detector
+> cd $(APP_DIR) && go test -race -cover ./...
+
+.PHONY: build
+build: ## Build the API binary into bin/shortly
+> cd $(APP_DIR) && go build -o ../bin/shortly ./cmd/shortly
+
+.PHONY: run
+run: ## Run the API locally on port 8080
+> cd $(APP_DIR) && go run ./cmd/shortly
