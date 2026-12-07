@@ -1,0 +1,84 @@
+# Default values of the Shortly chart. The environment files
+# (values-dev.yaml, values-staging.yaml) only override what differs.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: kubeship/shortly
+  # Always a fixed tag, never "latest".
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Ignored when hpa.enabled is true: the autoscaler then owns the replica count.
+replicaCount: 1
+logLevel: info
+cacheTTL: 10m
+podAnnotations: {}
+
+service:
+  port: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: shortly.localtest.me
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+# Needs metrics-server. Enabled per environment in the autoscaling step.
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+# Needs the Prometheus Operator CRDs. Enabled in the monitoring step.
+serviceMonitor:
+  enabled: false
+  interval: 15s
+  labels:
+    release: kube-prometheus-stack
+
+postgres:
+  image:
+    repository: postgres
+    tag: "17"
+  auth:
+    user: shortly
+    database: shortly
+    # Throwaway password for a local cluster. Set existingSecret (a Secret
+    # with a "password" key) to bring your own instead.
+    password: shortly-dev-only
+    existingSecret: ""
+  persistence:
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+redis:
+  image:
+    repository: redis
+    tag: 7-alpine
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress-nginx
+  monitoringNamespace: monitoring

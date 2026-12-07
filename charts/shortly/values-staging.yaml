@@ -1,0 +1,19 @@
+# Staging environment: two replicas, more resources, bigger volume.
+replicaCount: 2
+logLevel: info
+
+ingress:
+  host: staging.shortly.localtest.me
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+postgres:
+  auth:
+    password: shortly-staging-only
+  persistence:
+    size: 2Gi

@@ -1,0 +1,10 @@
+# Dev environment: one replica, verbose logs, small volume.
+replicaCount: 1
+logLevel: debug
+
+ingress:
+  host: dev.shortly.localtest.me
+
+postgres:
+  persistence:
+    size: 1Gi

@@ -120,3 +120,46 @@ ingress-install: ## Install ingress-nginx (pinned version) and wait until ready
 > kubectl --context $(KUBE_CONTEXT) apply -f $(INGRESS_NGINX_URL)
 > kubectl --context $(KUBE_CONTEXT) -n ingress-nginx patch deployment ingress-nginx-controller -p '{"spec":{"template":{"spec":{"nodeSelector":{"ingress-ready":"true"}}}}}'
 > kubectl --context $(KUBE_CONTEXT) -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=180s
+
+HELM_CHART := charts/shortly
+ENV ?= dev
+KUBECONFORM := kubeconform -strict -summary -kubernetes-version 1.34.0 -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+.PHONY: helm-lint
+helm-lint: ## Lint the Helm chart (dev, staging and all optional features)
+> helm lint --strict $(HELM_CHART) -f $(HELM_CHART)/values-dev.yaml
+> helm lint --strict $(HELM_CHART) -f $(HELM_CHART)/values-staging.yaml
+> helm lint --strict $(HELM_CHART) -f $(HELM_CHART)/values-dev.yaml --set hpa.enabled=true --set serviceMonitor.enabled=true
+
+.PHONY: helm-template
+helm-template: ## Render the chart for one environment (ENV=dev|staging)
+> helm template shortly-$(ENV) $(HELM_CHART) -n $(ENV) -f $(HELM_CHART)/values-$(ENV).yaml
+
+.PHONY: helm-validate
+helm-validate: ## Render the chart and validate it against Kubernetes schemas
+> @for env in dev staging; do \
+>   echo "== $$env =="; \
+>   helm template shortly-$$env $(HELM_CHART) -n $$env -f $(HELM_CHART)/values-$$env.yaml | $(KUBECONFORM); \
+> done
+> @echo "== dev with HPA and ServiceMonitor =="
+> @helm template shortly-dev $(HELM_CHART) -n dev -f $(HELM_CHART)/values-dev.yaml --set hpa.enabled=true --set serviceMonitor.enabled=true | $(KUBECONFORM)
+
+.PHONY: kind-load
+kind-load: ## Load the API image into the kind nodes (public images are pulled by the nodes)
+> kind load docker-image $(IMAGE) --name $(CLUSTER_NAME)
+
+.PHONY: helm-install
+helm-install: ## Install or upgrade the chart (ENV=dev|staging)
+> @[ "$(ENV)" = "dev" ] || [ "$(ENV)" = "staging" ] || { echo "ENV must be dev or staging"; exit 1; }
+> helm upgrade --install shortly-$(ENV) $(HELM_CHART) --kube-context $(KUBE_CONTEXT) -n $(ENV) --create-namespace -f $(HELM_CHART)/values-$(ENV).yaml --wait --timeout 5m
+
+.PHONY: helm-uninstall
+helm-uninstall: ## Preview removing a release; add CONFIRM=yes to really remove it
+> @[ "$(ENV)" = "dev" ] || [ "$(ENV)" = "staging" ] || { echo "ENV must be dev or staging"; exit 1; }
+> @if [ "$(CONFIRM)" != "yes" ]; then \
+>   echo "Preview only. This would uninstall release shortly-$(ENV) from namespace $(ENV):"; \
+>   helm list --kube-context $(KUBE_CONTEXT) -n $(ENV) -f '^shortly-$(ENV)$$'; \
+>   echo "The PostgreSQL volume (PVC) is kept by Helm. To uninstall: make helm-uninstall ENV=$(ENV) CONFIRM=yes"; \
+> else \
+>   helm uninstall shortly-$(ENV) --kube-context $(KUBE_CONTEXT) -n $(ENV); \
+> fi

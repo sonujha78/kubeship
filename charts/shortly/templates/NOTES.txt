@@ -1,0 +1,7 @@
+Shortly {{ .Release.Name }} is installed in namespace {{ .Release.Namespace }}.
+{{- if .Values.ingress.enabled }}
+
+Try it (the ingress controller listens on 127.0.0.1:80):
+
+  curl -H 'Host: {{ .Values.ingress.host }}' http://127.0.0.1/healthz
+{{- end }}
