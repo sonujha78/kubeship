@@ -8,3 +8,6 @@ ingress:
 postgres:
   persistence:
     size: 1Gi
+
+# DEMO: intentionally invalid duration, used to show a GitOps rollback.
+cacheTTL: forever
