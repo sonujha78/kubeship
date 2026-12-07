@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - shortly-alerts.yaml
+# The Grafana sidecar loads every ConfigMap with this label as a dashboard.
+configMapGenerator:
+  - name: shortly-dashboard
+    files:
+      - shortly-dashboard.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"

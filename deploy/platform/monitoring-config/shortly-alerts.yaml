@@ -1,0 +1,59 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shortly
+  labels:
+    app.kubernetes.io/part-of: kubeship
+spec:
+  groups:
+    - name: shortly.rules
+      rules:
+        - alert: ShortlyHighErrorRate
+          expr: |
+            sum by (namespace) (rate(shortly_http_requests_total{status=~"5.."}[5m]))
+              / sum by (namespace) (rate(shortly_http_requests_total[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Shortly in {{ $labels.namespace }} returns many 5xx responses"
+            description: "More than 5% of the requests in {{ $labels.namespace }} failed with a 5xx status over the last 5 minutes."
+
+        - alert: ShortlyHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (namespace, le) (rate(shortly_http_request_duration_seconds_bucket{route!~"/healthz|/readyz|/metrics"}[5m]))
+            ) > 0.5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Shortly in {{ $labels.namespace }} is slow"
+            description: "The 95th percentile request latency in {{ $labels.namespace }} is above 500 ms for 10 minutes."
+
+        - alert: ShortlyPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"dev|staging"}[15m]) > 2
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} keeps restarting"
+            description: "Container {{ $labels.container }} restarted more than twice in the last 15 minutes."
+
+        - alert: ShortlyDatabaseDown
+          expr: kube_statefulset_status_replicas_ready{namespace=~"dev|staging", statefulset=~".+-postgres"} < 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "PostgreSQL in {{ $labels.namespace }} is not available"
+            description: "StatefulSet {{ $labels.statefulset }} has no ready replica for 1 minute."
+
+        - alert: ShortlyApiTargetDown
+          expr: up{namespace=~"dev|staging", service=~".+-api"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Prometheus cannot scrape {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "The metrics endpoint of the API pod has been unreachable for 2 minutes."

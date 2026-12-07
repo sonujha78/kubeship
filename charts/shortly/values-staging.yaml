@@ -17,3 +17,6 @@ postgres:
     password: shortly-staging-only
   persistence:
     size: 2Gi
+
+serviceMonitor:
+  enabled: true

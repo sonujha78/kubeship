@@ -1,0 +1,107 @@
+{
+  "title": "Shortly",
+  "uid": "shortly-overview",
+  "tags": ["kubeship", "shortly"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-30m", "to": "now"},
+  "templating": {
+    "list": [
+      {"name": "datasource", "label": "Data source", "type": "datasource", "query": "prometheus", "current": {}, "hide": 0},
+      {
+        "name": "namespace", "label": "Namespace", "type": "query",
+        "datasource": {"type": "prometheus", "uid": "${datasource}"},
+        "query": {"query": "label_values(shortly_http_requests_total, namespace)", "refId": "ns"},
+        "definition": "label_values(shortly_http_requests_total, namespace)",
+        "includeAll": true, "multi": true, "allValue": ".*",
+        "current": {"selected": true, "text": "All", "value": "$__all"},
+        "refresh": 2, "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Links created (since pod start)",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "sum(shortly_links_created_total{namespace=~\"$namespace\"})"}]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Redirects served (since pod start)",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "sum(shortly_redirects_total{namespace=~\"$namespace\"})"}]
+    },
+    {
+      "id": 3, "type": "stat", "title": "5xx error ratio (5m)",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.05}]}}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "(sum(rate(shortly_http_requests_total{namespace=~\"$namespace\",status=~\"5..\"}[5m])) or vector(0)) / sum(rate(shortly_http_requests_total{namespace=~\"$namespace\"}[5m]))"}]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Cache hit ratio (5m)",
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "sum(rate(shortly_cache_requests_total{namespace=~\"$namespace\",result=\"hit\"}[5m])) / sum(rate(shortly_cache_requests_total{namespace=~\"$namespace\",result=~\"hit|miss\"}[5m]))"}]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Request rate by route",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{route}}", "expr": "sum by (route) (rate(shortly_http_requests_total{namespace=~\"$namespace\",route!~\"/healthz|/readyz|/metrics\"}[5m]))"}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Latency percentiles",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(shortly_http_request_duration_seconds_bucket{namespace=~\"$namespace\",route!~\"/healthz|/readyz|/metrics\"}[5m])))"},
+        {"refId": "B", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(shortly_http_request_duration_seconds_bucket{namespace=~\"$namespace\",route!~\"/healthz|/readyz|/metrics\"}[5m])))"},
+        {"refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(shortly_http_request_duration_seconds_bucket{namespace=~\"$namespace\",route!~\"/healthz|/readyz|/metrics\"}[5m])))"}
+      ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Responses by status code",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{status}}", "expr": "sum by (status) (rate(shortly_http_requests_total{namespace=~\"$namespace\",route!~\"/healthz|/readyz|/metrics\"}[5m]))"}]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Cache lookups by result",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{result}}", "expr": "sum by (result) (rate(shortly_cache_requests_total{namespace=~\"$namespace\"}[5m]))"}]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "CPU usage per pod (cores)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "none"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"shortly-.*\",container!=\"\"}[5m]))"}]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Memory usage per pod",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"shortly-.*\",container!=\"\"})"}]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Container restarts per pod",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 28},
+      "datasource": {"type": "prometheus", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"shortly-.*\"})"}]
+    }
+  ]
+}

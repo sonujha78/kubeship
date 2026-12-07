@@ -8,3 +8,6 @@ ingress:
 postgres:
   persistence:
     size: 1Gi
+
+serviceMonitor:
+  enabled: true
