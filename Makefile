@@ -84,3 +84,39 @@ compose-ps: ## Show the status of the local stack
 .PHONY: test-integration
 test-integration: ## Run PostgreSQL integration tests (needs make compose-up)
 > cd $(APP_DIR) && TEST_DATABASE_URL='$(TEST_DATABASE_URL)' go test -race -count=1 -v -run 'TestPostgres' ./internal/store/
+
+CLUSTER_CONFIG := cluster/kind-config.yaml
+INGRESS_NGINX_VERSION ?= controller-v1.15.1
+INGRESS_NGINX_URL := https://raw.githubusercontent.com/kubernetes/ingress-nginx/$(INGRESS_NGINX_VERSION)/deploy/static/provider/kind/deploy.yaml
+
+.PHONY: cluster-up
+cluster-up: ## Create the kind cluster (1 control plane, 2 workers)
+> @clusters=$$(kind get clusters 2>/dev/null || true); \
+> if echo "$$clusters" | grep -qx '$(CLUSTER_NAME)'; then \
+>   echo "cluster '$(CLUSTER_NAME)' already exists, nothing to do"; exit 1; \
+> fi
+> kind create cluster --config $(CLUSTER_CONFIG)
+> kubectl --context $(KUBE_CONTEXT) get nodes
+
+.PHONY: cluster-down
+cluster-down: ## Preview cluster deletion; add CONFIRM=yes to really delete
+> @[ "$(CLUSTER_NAME)" = "kubeship" ] || { echo "refusing: this target only manages the 'kubeship' cluster"; exit 1; }
+> @if [ "$(CONFIRM)" != "yes" ]; then \
+>   echo "Preview only. This would delete the kind cluster '$(CLUSTER_NAME)' and these node containers:"; \
+>   docker ps -a --filter "label=io.x-k8s.kind.cluster=$(CLUSTER_NAME)" --format '  {{.Names}}'; \
+>   echo "To delete for real: make cluster-down CONFIRM=yes"; \
+> else \
+>   kind delete cluster --name $(CLUSTER_NAME); \
+> fi
+
+.PHONY: cluster-status
+cluster-status: ## Show nodes and any pod that is not Running or Completed
+> kubectl --context $(KUBE_CONTEXT) get nodes -o wide
+> @echo "--- pods that are not Running/Completed (empty list is good) ---"
+> @kubectl --context $(KUBE_CONTEXT) get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+
+.PHONY: ingress-install
+ingress-install: ## Install ingress-nginx (pinned version) and wait until ready
+> kubectl --context $(KUBE_CONTEXT) apply -f $(INGRESS_NGINX_URL)
+> kubectl --context $(KUBE_CONTEXT) -n ingress-nginx patch deployment ingress-nginx-controller -p '{"spec":{"template":{"spec":{"nodeSelector":{"ingress-ready":"true"}}}}}'
+> kubectl --context $(KUBE_CONTEXT) -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=180s

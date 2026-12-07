@@ -1,0 +1,81 @@
+# Temporary workload used to verify ingress routing and image loading.
+# Applied and removed by hand, it is not part of the platform.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ingress-smoke
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shortly-smoke
+  namespace: ingress-smoke
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shortly-smoke
+  template:
+    metadata:
+      labels:
+        app: shortly-smoke
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: shortly
+          image: kubeship/shortly:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shortly-smoke
+  namespace: ingress-smoke
+spec:
+  selector:
+    app: shortly-smoke
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shortly-smoke
+  namespace: ingress-smoke
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: smoke.kubeship.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: shortly-smoke
+                port:
+                  number: 80
