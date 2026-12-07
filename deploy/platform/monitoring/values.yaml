@@ -65,6 +65,11 @@ alertmanager:
     pathType: Prefix
 
 grafana:
+  # Fixed on purpose. Without it the chart generates a random password at
+  # every render, and since Argo CD renders with helm template (no lookup),
+  # every refresh rotated the Secret and restarted Grafana. Throwaway value
+  # for a local cluster; Grafana is only reachable on 127.0.0.1.
+  adminPassword: kubeship-local-only
   resources:
     requests: {cpu: 50m, memory: 128Mi}
     limits: {memory: 320Mi}
