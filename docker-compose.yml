@@ -1,0 +1,51 @@
+# Local development stack: the Shortly API with PostgreSQL and Redis.
+# Published ports are bound to 127.0.0.1 only. The credentials below are
+# for this throwaway local database, not real secrets.
+name: kubeship-local
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: shortly
+      POSTGRES_PASSWORD: shortly-dev-only
+      POSTGRES_DB: shortly
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shortly -d shortly"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./app
+    image: kubeship/shortly:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      BASE_URL: http://localhost:18080
+      DATABASE_URL: postgres://shortly:shortly-dev-only@postgres:5432/shortly?sslmode=disable
+      REDIS_ADDR: redis:6379
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:18080:8080"
+
+volumes:
+  pgdata:

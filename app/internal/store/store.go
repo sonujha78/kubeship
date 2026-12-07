@@ -1,5 +1,5 @@
-// Package store defines the persistence contract of the Shortly API and an
-// in-memory implementation of it.
+// Package store defines the persistence contract of the Shortly API and its
+// in-memory, PostgreSQL and Redis-cached implementations.
 package store
 
 import (
@@ -29,6 +29,10 @@ type Store interface {
 	Create(ctx context.Context, link Link) error
 	// Get returns the link for a code, or ErrNotFound.
 	Get(ctx context.Context, code string) (Link, error)
+	// Resolve returns only the target URL of a code, or ErrNotFound. It is
+	// the hot path of every redirect, so implementations may serve it from
+	// a cache. Click counters are never cached.
+	Resolve(ctx context.Context, code string) (string, error)
 	// IncrementClicks adds one click to a link, or returns ErrNotFound.
 	IncrementClicks(ctx context.Context, code string) error
 	// Ping reports whether the backing storage is reachable.

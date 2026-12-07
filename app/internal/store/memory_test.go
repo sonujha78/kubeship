@@ -83,3 +83,22 @@ func TestMemoryIncrementClicksConcurrent(t *testing.T) {
 		t.Errorf("Clicks = %d, want %d", got.Clicks, workers)
 	}
 }
+
+func TestMemoryResolve(t *testing.T) {
+	m := NewMemory()
+	ctx := t.Context()
+	if err := m.Create(ctx, Link{Code: "res1", URL: "https://example.com/r", CreatedAt: testTime}); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	got, err := m.Resolve(ctx, "res1")
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if got != "https://example.com/r" {
+		t.Errorf("Resolve() = %q, want the stored url", got)
+	}
+	if _, err := m.Resolve(ctx, "missing"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Resolve(missing) error = %v, want ErrNotFound", err)
+	}
+}

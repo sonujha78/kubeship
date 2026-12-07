@@ -21,17 +21,29 @@ type Config struct {
 	// ShutdownTimeout is how long in-flight requests may take to finish
 	// after a termination signal.
 	ShutdownTimeout time.Duration
+	// DatabaseURL is the PostgreSQL connection string. When empty the API
+	// falls back to an in-memory store.
+	DatabaseURL string
+	// RedisAddr is the host:port of the Redis cache. When empty the cache
+	// is disabled.
+	RedisAddr string
+	// CacheTTL is how long a redirect target stays in the cache.
+	CacheTTL time.Duration
 }
 
 // Load reads the configuration using the given lookup function
 // (os.Getenv in production, a fake in tests).
 //
-// Supported variables: PORT, BASE_URL, LOG_LEVEL, SHUTDOWN_TIMEOUT.
+// Supported variables: PORT, BASE_URL, LOG_LEVEL, SHUTDOWN_TIMEOUT,
+// DATABASE_URL, REDIS_ADDR, CACHE_TTL.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Port:            "8080",
 		LogLevel:        slog.LevelInfo,
 		ShutdownTimeout: 10 * time.Second,
+		CacheTTL:        10 * time.Minute,
+		DatabaseURL:     getenv("DATABASE_URL"),
+		RedisAddr:       getenv("REDIS_ADDR"),
 	}
 
 	if v := getenv("PORT"); v != "" {
@@ -59,6 +71,14 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("invalid SHUTDOWN_TIMEOUT %q: use a positive duration such as 15s", v)
 		}
 		cfg.ShutdownTimeout = d
+	}
+
+	if v := getenv("CACHE_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("invalid CACHE_TTL %q: use a positive duration such as 10m", v)
+		}
+		cfg.CacheTTL = d
 	}
 
 	return cfg, nil

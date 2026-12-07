@@ -56,3 +56,31 @@ build: ## Build the API binary into bin/shortly
 .PHONY: run
 run: ## Run the API locally on port 8080
 > cd $(APP_DIR) && go run ./cmd/shortly
+
+COMPOSE := docker compose -p kubeship-local -f docker-compose.yml
+IMAGE ?= kubeship/shortly:dev
+TEST_DATABASE_URL ?= postgres://shortly:shortly-dev-only@localhost:5434/shortly?sslmode=disable
+
+.PHONY: docker-build
+docker-build: ## Build the API container image
+> docker build -t $(IMAGE) $(APP_DIR)
+
+.PHONY: compose-up
+compose-up: ## Start the local stack (API, PostgreSQL, Redis)
+> $(COMPOSE) up -d --build
+
+.PHONY: compose-down
+compose-down: ## Stop the local stack (the database volume is kept)
+> $(COMPOSE) down
+
+.PHONY: compose-logs
+compose-logs: ## Follow the logs of the local stack
+> $(COMPOSE) logs -f
+
+.PHONY: compose-ps
+compose-ps: ## Show the status of the local stack
+> $(COMPOSE) ps
+
+.PHONY: test-integration
+test-integration: ## Run PostgreSQL integration tests (needs make compose-up)
+> cd $(APP_DIR) && TEST_DATABASE_URL='$(TEST_DATABASE_URL)' go test -race -count=1 -v -run 'TestPostgres' ./internal/store/

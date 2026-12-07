@@ -5,8 +5,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 )
 
-// metrics groups the Prometheus collectors of the API. It uses its own
-// registry so that tests never share global state.
+// metrics groups the Prometheus collectors of the API.
 type metrics struct {
 	registry  *prometheus.Registry
 	requests  *prometheus.CounterVec
@@ -15,9 +14,15 @@ type metrics struct {
 	redirects prometheus.Counter
 }
 
-func newMetrics() *metrics {
+// newMetrics registers the API collectors on reg. A nil reg creates a private
+// registry, so tests never share global state.
+func newMetrics(reg *prometheus.Registry) *metrics {
+	if reg == nil {
+		reg = prometheus.NewRegistry()
+	}
+
 	m := &metrics{
-		registry: prometheus.NewRegistry(),
+		registry: reg,
 		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "shortly_http_requests_total",
 			Help: "Total number of HTTP requests by method, route and status code.",
@@ -37,7 +42,7 @@ func newMetrics() *metrics {
 		}),
 	}
 
-	m.registry.MustRegister(
+	reg.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		m.requests,

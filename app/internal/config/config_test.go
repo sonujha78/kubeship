@@ -27,6 +27,15 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ShutdownTimeout != 10*time.Second {
 		t.Errorf("ShutdownTimeout = %v, want 10s", cfg.ShutdownTimeout)
 	}
+	if cfg.DatabaseURL != "" {
+		t.Errorf("DatabaseURL = %q, want empty", cfg.DatabaseURL)
+	}
+	if cfg.RedisAddr != "" {
+		t.Errorf("RedisAddr = %q, want empty", cfg.RedisAddr)
+	}
+	if cfg.CacheTTL != 10*time.Minute {
+		t.Errorf("CacheTTL = %v, want 10m", cfg.CacheTTL)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -35,6 +44,9 @@ func TestLoadOverrides(t *testing.T) {
 		"BASE_URL":         "https://short.example.com/",
 		"LOG_LEVEL":        "DEBUG",
 		"SHUTDOWN_TIMEOUT": "30s",
+		"DATABASE_URL":     "postgres://db:5432/shortly",
+		"REDIS_ADDR":       "redis:6379",
+		"CACHE_TTL":        "90s",
 	}))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -50,6 +62,15 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.ShutdownTimeout != 30*time.Second {
 		t.Errorf("ShutdownTimeout = %v, want 30s", cfg.ShutdownTimeout)
+	}
+	if cfg.DatabaseURL != "postgres://db:5432/shortly" {
+		t.Errorf("DatabaseURL = %q, want the given value", cfg.DatabaseURL)
+	}
+	if cfg.RedisAddr != "redis:6379" {
+		t.Errorf("RedisAddr = %q, want redis:6379", cfg.RedisAddr)
+	}
+	if cfg.CacheTTL != 90*time.Second {
+		t.Errorf("CacheTTL = %v, want 90s", cfg.CacheTTL)
 	}
 }
 
@@ -71,6 +92,8 @@ func TestLoadInvalid(t *testing.T) {
 		"unknown log level":    {"LOG_LEVEL": "loud"},
 		"timeout not duration": {"SHUTDOWN_TIMEOUT": "soon"},
 		"timeout not positive": {"SHUTDOWN_TIMEOUT": "0s"},
+		"cache ttl not valid":  {"CACHE_TTL": "forever"},
+		"cache ttl negative":   {"CACHE_TTL": "-5m"},
 	}
 	for name, env := range tests {
 		t.Run(name, func(t *testing.T) {

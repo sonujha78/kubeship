@@ -12,10 +12,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/redis/go-redis/v9"
+
 	"github.com/sonujha78/kubeship/app/internal/config"
 	"github.com/sonujha78/kubeship/app/internal/server"
 	"github.com/sonujha78/kubeship/app/internal/store"
 )
+
+// databaseWait is how long startup waits for PostgreSQL to become reachable.
+const databaseWait = 60 * time.Second
 
 func main() {
 	if err := run(); err != nil {
@@ -32,10 +38,21 @@ func run() error {
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	registry := prometheus.NewRegistry()
+	st, closeStore, err := buildStore(ctx, cfg, logger, registry)
+	if err != nil {
+		return err
+	}
+	defer closeStore()
+
 	api := server.New(server.Options{
-		Store:   store.NewMemory(),
-		BaseURL: cfg.BaseURL,
-		Logger:  logger,
+		Store:    st,
+		BaseURL:  cfg.BaseURL,
+		Logger:   logger,
+		Registry: registry,
 	})
 
 	httpServer := &http.Server{
@@ -46,9 +63,6 @@ func run() error {
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	serverErr := make(chan error, 1)
 	go func() {
@@ -73,4 +87,35 @@ func run() error {
 	}
 	logger.Info("server stopped")
 	return nil
+}
+
+// buildStore picks the storage backend from the configuration and returns it
+// together with a function that releases its connections.
+func buildStore(ctx context.Context, cfg config.Config, logger *slog.Logger, reg *prometheus.Registry) (store.Store, func(), error) {
+	if cfg.DatabaseURL == "" {
+		logger.Warn("DATABASE_URL is not set, using the in-memory store: links are lost on restart")
+		return store.NewMemory(), func() {}, nil
+	}
+
+	connectCtx, cancel := context.WithTimeout(ctx, databaseWait)
+	defer cancel()
+	pg, err := store.NewPostgres(connectCtx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.Info("connected to postgres")
+
+	if cfg.RedisAddr == "" {
+		logger.Info("REDIS_ADDR is not set, redirect cache is disabled")
+		return pg, pg.Close, nil
+	}
+
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, MaxRetries: -1})
+	logger.Info("redirect cache enabled", "addr", cfg.RedisAddr, "ttl", cfg.CacheTTL.String())
+
+	closeAll := func() {
+		_ = rdb.Close()
+		pg.Close()
+	}
+	return store.NewCached(pg, rdb, cfg.CacheTTL, reg), closeAll, nil
 }

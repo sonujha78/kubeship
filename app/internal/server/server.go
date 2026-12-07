@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/sonujha78/kubeship/app/internal/store"
@@ -39,6 +40,10 @@ type Options struct {
 	Logger *slog.Logger
 	// NewCode generates short codes. Nil uses a random generator.
 	NewCode func() (string, error)
+	// Registry is the Prometheus registry served on /metrics. Nil creates
+	// a private one. Sharing a registry lets other components, such as
+	// the cache, expose their metrics on the same endpoint.
+	Registry *prometheus.Registry
 }
 
 // Server is the Shortly HTTP API.
@@ -75,7 +80,7 @@ func New(opts Options) *Server {
 		baseURL: strings.TrimRight(opts.BaseURL, "/"),
 		logger:  logger,
 		newCode: newCode,
-		metrics: newMetrics(),
+		metrics: newMetrics(opts.Registry),
 	}
 }
 
@@ -144,7 +149,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleRedirect(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 
-	link, err := s.store.Get(r.Context(), code)
+	target, err := s.store.Resolve(r.Context(), code)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "link not found")
 		return
@@ -161,7 +166,11 @@ func (s *Server) handleRedirect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.metrics.redirects.Inc()
-	http.Redirect(w, r, link.URL, http.StatusFound)
+	// Redirecting to a stored URL is the purpose of a URL shortener. Targets are
+	// restricted to http and https by validateURL when the link is created, and
+	// the destination comes from the store, never from this request.
+	http.Redirect(w, r, target, http.StatusFound) //nolint:gosec // G710: see comment above
+
 }
 
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {

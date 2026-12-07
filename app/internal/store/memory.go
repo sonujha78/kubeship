@@ -59,3 +59,12 @@ func (m *Memory) IncrementClicks(_ context.Context, code string) error {
 func (m *Memory) Ping(_ context.Context) error {
 	return nil
 }
+
+// Resolve implements Store.
+func (m *Memory) Resolve(ctx context.Context, code string) (string, error) {
+	link, err := m.Get(ctx, code)
+	if err != nil {
+		return "", err
+	}
+	return link.URL, nil
+}
