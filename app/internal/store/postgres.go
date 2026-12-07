@@ -14,8 +14,9 @@ import (
 const (
 	// connectAttempts and connectInterval let the API wait for a database
 	// that is still starting (docker compose, Kubernetes) instead of
-	// crashing immediately.
-	connectAttempts = 30
+	// crashing immediately. 60 attempts one second apart match the 60s
+	// databaseWait in main.
+	connectAttempts = 60
 	connectInterval = time.Second
 
 	// migrationLockID is an arbitrary key for the advisory lock that
