@@ -188,3 +188,20 @@ argocd-bootstrap: ## Apply the root application (Argo CD then manages everything
 .PHONY: argocd-status
 argocd-status: ## Show sync and health status of all Argo CD applications
 > kubectl --context $(KUBE_CONTEXT) -n argocd get applications -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision
+
+KPS_VERSION := $(shell awk '/chart: kube-prometheus-stack/ {getline; print $$2}' deploy/apps/kube-prometheus-stack.yaml 2>/dev/null)
+KPS_REPO := https://prometheus-community.github.io/helm-charts
+# The upstream chart is validated without -strict: its CRD schemas in the public catalog can lag behind the operator.
+KUBECONFORM_LOOSE := $(subst -strict ,,$(KUBECONFORM))
+
+.PHONY: monitoring-validate
+monitoring-validate: ## Render and validate the monitoring stack, alerts and dashboard
+> @echo "== kube-prometheus-stack $(KPS_VERSION) rendered with our values =="
+> helm template kube-prometheus-stack kube-prometheus-stack --repo $(KPS_REPO) --version $(KPS_VERSION) -n monitoring -f deploy/platform/monitoring/values.yaml | $(KUBECONFORM_LOOSE) -ignore-missing-schemas
+> @echo "== Argo CD applications =="
+> $(KUBECONFORM) deploy/root-app.yaml deploy/apps/
+> @if [ -d deploy/platform/monitoring-config ]; then \
+>   echo "== Shortly alerts and dashboard =="; \
+>   jq empty deploy/platform/monitoring-config/shortly-dashboard.json && echo "dashboard JSON is valid"; \
+>   kubectl kustomize deploy/platform/monitoring-config | $(KUBECONFORM); \
+> fi

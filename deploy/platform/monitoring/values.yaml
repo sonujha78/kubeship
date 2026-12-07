@@ -1,0 +1,81 @@
+# Lean kube-prometheus-stack for a laptop kind cluster.
+# Nothing is persisted: metrics are kept in memory for a few hours and are
+# lost when a pod restarts. That is fine for a local demo.
+
+# kind serves these control-plane endpoints on localhost only, so scraping
+# them would only create permanent "target down" alerts.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# Per-pod usage comes from the kubelet (cAdvisor); node-level metrics are not needed.
+nodeExporter:
+  enabled: false
+
+prometheusOperator:
+  # The admission webhook needs certificate jobs that do not mix well with
+  # GitOps, so it is off. Prometheus still validates rules when it loads them.
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 160Mi}
+
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    # Pick up every ServiceMonitor, PodMonitor and PrometheusRule in the
+    # cluster, so charts do not need to know this Helm release name.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}
+      limits: {memory: 900Mi}
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - prometheus.localtest.me
+    paths:
+      - /
+    pathType: Prefix
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 96Mi}
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - alertmanager.localtest.me
+    paths:
+      - /
+    pathType: Prefix
+
+grafana:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 320Mi}
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - grafana.localtest.me
+    path: /
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 96Mi}
