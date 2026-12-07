@@ -1,0 +1,23 @@
+# Root application of the app-of-apps pattern. It watches deploy/apps and
+# creates every Application and ApplicationSet found there. Adding a platform
+# component later means adding one file to that folder.
+#
+# This is the only object applied by hand (make argocd-bootstrap).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sonujha78/kubeship.git
+    targetRevision: main
+    path: deploy/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

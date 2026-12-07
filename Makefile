@@ -163,3 +163,28 @@ helm-uninstall: ## Preview removing a release; add CONFIRM=yes to really remove 
 > else \
 >   helm uninstall shortly-$(ENV) --kube-context $(KUBE_CONTEXT) -n $(ENV); \
 > fi
+
+ARGOCD_VERSION ?= v3.4.12
+ARGOCD_URL := https://raw.githubusercontent.com/argoproj/argo-cd/$(ARGOCD_VERSION)/manifests/install.yaml
+
+.PHONY: argocd-validate
+argocd-validate: ## Validate the Argo CD manifests in deploy/ against their schemas
+> $(KUBECONFORM) deploy/root-app.yaml deploy/apps/
+
+.PHONY: argocd-install
+argocd-install: ## Install Argo CD (pinned version) and wait until it is ready
+> kubectl --context $(KUBE_CONTEXT) create namespace argocd --dry-run=client -o yaml | kubectl --context $(KUBE_CONTEXT) apply -f -
+> kubectl --context $(KUBE_CONTEXT) apply -n argocd --server-side --force-conflicts -f $(ARGOCD_URL)
+> kubectl --context $(KUBE_CONTEXT) -n argocd rollout status deployment/argocd-redis --timeout=600s
+> kubectl --context $(KUBE_CONTEXT) -n argocd rollout status deployment/argocd-repo-server --timeout=600s
+> kubectl --context $(KUBE_CONTEXT) -n argocd rollout status deployment/argocd-applicationset-controller --timeout=600s
+> kubectl --context $(KUBE_CONTEXT) -n argocd rollout status deployment/argocd-server --timeout=600s
+> kubectl --context $(KUBE_CONTEXT) -n argocd rollout status statefulset/argocd-application-controller --timeout=600s
+
+.PHONY: argocd-bootstrap
+argocd-bootstrap: ## Apply the root application (Argo CD then manages everything in deploy/apps)
+> kubectl --context $(KUBE_CONTEXT) apply -f deploy/root-app.yaml
+
+.PHONY: argocd-status
+argocd-status: ## Show sync and health status of all Argo CD applications
+> kubectl --context $(KUBE_CONTEXT) -n argocd get applications -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision

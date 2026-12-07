@@ -1,0 +1,45 @@
+# One Application per environment, generated from the same Helm chart.
+# Each environment only differs by its values file and its namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: shortly
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+          - env: staging
+  template:
+    metadata:
+      name: 'shortly-{{ .env }}'
+      labels:
+        app.kubernetes.io/part-of: kubeship
+        kubeship/environment: '{{ .env }}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/sonujha78/kubeship.git
+        targetRevision: main
+        path: charts/shortly
+        helm:
+          valueFiles:
+            - 'values-{{ .env }}.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .env }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m
