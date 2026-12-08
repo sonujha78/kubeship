@@ -230,3 +230,17 @@ logging-validate: ## Render and validate Loki, Alloy and the Argo CD application
 > @$(MAKE) --no-print-directory -s logging-template COMPONENT=alloy | $(KUBECONFORM_LOOSE) -ignore-missing-schemas
 > @echo "== Argo CD applications =="
 > @$(KUBECONFORM) deploy/root-app.yaml deploy/apps/
+
+KYVERNO_REPO := $(shell awk '/repoURL:/ {r=$$NF} /chart: kyverno/ {print r}' deploy/apps/kyverno.yaml 2>/dev/null)
+KYVERNO_VERSION := $(shell awk '/chart: kyverno/ {getline; print $$NF}' deploy/apps/kyverno.yaml 2>/dev/null)
+
+.PHONY: kyverno-template
+kyverno-template: ## Render Kyverno with our values
+> @helm template kyverno kyverno --repo $(KYVERNO_REPO) --version $(KYVERNO_VERSION) -n kyverno -f deploy/platform/kyverno/values.yaml
+
+.PHONY: kyverno-validate
+kyverno-validate: ## Render and validate Kyverno and the Argo CD applications
+> @echo "== kyverno $(KYVERNO_VERSION) =="
+> @$(MAKE) --no-print-directory -s kyverno-template | $(KUBECONFORM_LOOSE) -ignore-missing-schemas
+> @echo "== Argo CD applications =="
+> @$(KUBECONFORM) deploy/root-app.yaml deploy/apps/

@@ -1,0 +1,27 @@
+# Lean Kyverno for a laptop kind cluster: one replica per controller.
+# No policy is installed by this chart. Policies live in the policies/ folder.
+crds:
+  install: true
+
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests: {cpu: 100m, memory: 192Mi}
+      limits: {memory: 384Mi}
+
+backgroundController:
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 192Mi}
+
+reportsController:
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 192Mi}
+
+# Only needed for cleanup policies, which this project does not use.
+cleanupController:
+  enabled: false
