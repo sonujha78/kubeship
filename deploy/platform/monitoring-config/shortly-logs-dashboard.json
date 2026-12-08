@@ -1,0 +1,52 @@
+{
+  "title": "Shortly logs",
+  "uid": "shortly-logs",
+  "tags": ["kubeship", "logs"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-30m", "to": "now"},
+  "templating": {
+    "list": [
+      {"name": "datasource", "label": "Data source", "type": "datasource", "query": "loki", "current": {}, "hide": 0},
+      {
+        "name": "namespace", "label": "Namespace", "type": "custom",
+        "query": "dev,staging,argocd,monitoring,logging,ingress-nginx",
+        "includeAll": true, "multi": true, "allValue": ".*",
+        "current": {"selected": true, "text": ["dev", "staging"], "value": ["dev", "staging"]}
+      },
+      {"name": "search", "label": "Search text (case-insensitive)", "type": "textbox", "query": "", "current": {"text": "", "value": ""}}
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Log lines per minute, by level",
+      "gridPos": {"h": 7, "w": 24, "x": 0, "y": 0},
+      "datasource": {"type": "loki", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [{"refId": "A", "queryType": "range", "legendFormat": "{{level}}", "expr": "sum by (level) (count_over_time({namespace=~\"$namespace\"} |~ \"(?i)$search\" [1m]))"}]
+    },
+    {
+      "id": 2, "type": "logs", "title": "Shortly API logs",
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 7},
+      "datasource": {"type": "loki", "uid": "${datasource}"},
+      "options": {"showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none"},
+      "targets": [{"refId": "A", "queryType": "range", "maxLines": 200, "expr": "{namespace=~\"$namespace\", app=\"shortly\", component=\"api\"} |~ \"(?i)$search\""}]
+    },
+    {
+      "id": 3, "type": "logs", "title": "Warnings and errors",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 17},
+      "datasource": {"type": "loki", "uid": "${datasource}"},
+      "options": {"showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none"},
+      "targets": [{"refId": "A", "queryType": "range", "maxLines": 200, "expr": "{namespace=~\"$namespace\", level=~\"warn|warning|error\"} |~ \"(?i)$search\""}]
+    },
+    {
+      "id": 4, "type": "logs", "title": "All logs of the selected namespaces",
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 25},
+      "datasource": {"type": "loki", "uid": "${datasource}"},
+      "options": {"showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none"},
+      "targets": [{"refId": "A", "queryType": "range", "maxLines": 200, "expr": "{namespace=~\"$namespace\"} |~ \"(?i)$search\""}]
+    }
+  ]
+}

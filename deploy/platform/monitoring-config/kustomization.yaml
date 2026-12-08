@@ -3,11 +3,19 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - shortly-alerts.yaml
+  - loki-datasource.yaml
 # The Grafana sidecar loads every ConfigMap with this label as a dashboard.
 configMapGenerator:
   - name: shortly-dashboard
     files:
       - shortly-dashboard.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+  - name: shortly-logs-dashboard
+    files:
+      - shortly-logs-dashboard.json
     options:
       disableNameSuffixHash: true
       labels:
