@@ -1,0 +1,78 @@
+# Grafana Alloy reads the logs of every pod through the Kubernetes API and
+# pushes them to Loki. Tailing through the API needs no hostPath mounts and no
+# access to the node file system, and one replica is enough for this cluster.
+controller:
+  type: deployment
+  replicas: 1
+
+alloy:
+  enableReporting: false
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {memory: 256Mi}
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      discovery.relabel "logs" {
+        targets = discovery.kubernetes.pods.targets
+
+        // Pods that are not running have no logs to read.
+        rule {
+          source_labels = ["__meta_kubernetes_pod_phase"]
+          regex         = "Pending|Succeeded|Failed|Unknown"
+          action        = "drop"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+          target_label  = "component"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.logs.output
+        forward_to = [loki.process.logs.receiver]
+      }
+
+      loki.process "logs" {
+        forward_to = [loki.write.default.receiver]
+
+        // JSON logs (Shortly, Argo CD) carry a "level" field. It becomes a
+        // lowercase label, so "INFO" and "info" end up in the same stream.
+        stage.json {
+          expressions = { level = "level" }
+        }
+        // The chart passes this text through Helm's tpl, so the Go template
+        // braces below are written as a Helm raw string.
+        stage.template {
+          source   = "level"
+          template = "{{ `{{ if .Value }}{{ ToLower .Value }}{{ end }}` }}"
+        }
+        stage.labels {
+          values = { level = "" }
+        }
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.logging.svc.cluster.local:3100/loki/api/v1/push"
+        }
+      }

@@ -1,0 +1,36 @@
+# Log storage. The chart comes from the Grafana community Helm repository
+# (the Loki chart moved there in March 2026), the values from this repository.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: loki
+      targetRevision: 21.6.6
+      helm:
+        releaseName: loki
+        valueFiles:
+          - $values/deploy/platform/logging/loki-values.yaml
+    - repoURL: https://github.com/sonujha78/kubeship.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: logging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

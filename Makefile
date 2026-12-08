@@ -205,3 +205,28 @@ monitoring-validate: ## Render and validate the monitoring stack, alerts and das
 >   jq empty deploy/platform/monitoring-config/shortly-dashboard.json && echo "dashboard JSON is valid"; \
 >   kubectl kustomize deploy/platform/monitoring-config | $(KUBECONFORM); \
 > fi
+
+# Chart repository and version are read from the Argo CD application files, so
+# they have a single source of truth. Each file lists repoURL, chart and
+# targetRevision on consecutive lines.
+LOKI_REPO := $(shell awk '/repoURL:/ {r=$$NF} /chart: loki/ {print r}' deploy/apps/loki.yaml 2>/dev/null)
+LOKI_VERSION := $(shell awk '/chart: loki/ {getline; print $$NF}' deploy/apps/loki.yaml 2>/dev/null)
+ALLOY_REPO := $(shell awk '/repoURL:/ {r=$$NF} /chart: alloy/ {print r}' deploy/apps/alloy.yaml 2>/dev/null)
+ALLOY_VERSION := $(shell awk '/chart: alloy/ {getline; print $$NF}' deploy/apps/alloy.yaml 2>/dev/null)
+
+.PHONY: logging-template
+logging-template: ## Render Loki or Alloy with our values (COMPONENT=loki|alloy)
+> @case "$(COMPONENT)" in \
+>   loki)  helm template loki loki --repo $(LOKI_REPO) --version $(LOKI_VERSION) -n logging -f deploy/platform/logging/loki-values.yaml ;; \
+>   alloy) helm template alloy alloy --repo $(ALLOY_REPO) --version $(ALLOY_VERSION) -n logging -f deploy/platform/logging/alloy-values.yaml ;; \
+>   *) echo "COMPONENT must be loki or alloy"; exit 1 ;; \
+> esac
+
+.PHONY: logging-validate
+logging-validate: ## Render and validate Loki, Alloy and the Argo CD applications
+> @echo "== loki $(LOKI_VERSION) =="
+> @$(MAKE) --no-print-directory -s logging-template COMPONENT=loki | $(KUBECONFORM_LOOSE) -ignore-missing-schemas
+> @echo "== alloy $(ALLOY_VERSION) =="
+> @$(MAKE) --no-print-directory -s logging-template COMPONENT=alloy | $(KUBECONFORM_LOOSE) -ignore-missing-schemas
+> @echo "== Argo CD applications =="
+> @$(KUBECONFORM) deploy/root-app.yaml deploy/apps/
