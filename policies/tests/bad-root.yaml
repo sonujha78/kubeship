@@ -1,0 +1,13 @@
+# Only violates require-run-as-non-root: no securityContext, so it runs as root.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: policy-test-root
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 32Mi}

@@ -1,0 +1,10 @@
+# Violates all three policies. Used to prove that other namespaces are not affected.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: policy-test-all
+spec:
+  containers:
+    - name: app
+      image: busybox:latest
+      command: ["sleep", "3600"]

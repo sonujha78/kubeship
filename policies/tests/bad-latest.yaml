@@ -1,0 +1,16 @@
+# Only violates disallow-latest-tag: explicit latest tag.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: policy-test-latest
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+  containers:
+    - name: app
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 32Mi}

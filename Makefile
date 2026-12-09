@@ -244,3 +244,16 @@ kyverno-validate: ## Render and validate Kyverno and the Argo CD applications
 > @$(MAKE) --no-print-directory -s kyverno-template | $(KUBECONFORM_LOOSE) -ignore-missing-schemas
 > @echo "== Argo CD applications =="
 > @$(KUBECONFORM) deploy/root-app.yaml deploy/apps/
+
+MODE ?= warn
+
+.PHONY: policy-validate
+policy-validate: ## Check the policies against the live Kyverno API (server-side dry-run)
+> @echo "== server-side dry-run of the policies =="
+> @kubectl --context $(KUBE_CONTEXT) apply --dry-run=server -f policies/
+> @echo "== test pods are valid Pod manifests =="
+> @$(KUBECONFORM) policies/tests/
+
+.PHONY: policy-test
+policy-test: ## Test the policies with server-side dry-runs, nothing is created (MODE=warn|deny)
+> @KUBE_CONTEXT=$(KUBE_CONTEXT) bash policies/tests/run.sh $(MODE)

@@ -1,0 +1,35 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow the latest tag
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Images need an explicit tag (or a digest), and the tag must not be
+      "latest". An image without a tag is "latest" too. Pinned images make a
+      deployment reproducible and a rollback meaningful.
+spec:
+  validationActions: [Warn, Audit]
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [dev, staging]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          !c.image.endsWith(':latest')
+          && (c.image.contains('@sha256:') || c.image.matches('^(.*/)?[^/:]+:[^/:]+$')))
+        && (!has(object.spec.initContainers) || object.spec.initContainers.all(c,
+          !c.image.endsWith(':latest')
+          && (c.image.contains('@sha256:') || c.image.matches('^(.*/)?[^/:]+:[^/:]+$'))))
+      message: "disallow-latest-tag: images need an explicit tag, and it must not be latest."
