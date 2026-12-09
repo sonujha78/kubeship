@@ -11,7 +11,7 @@ metadata:
       "latest". An image without a tag is "latest" too. Pinned images make a
       deployment reproducible and a rollback meaningful.
 spec:
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]
   failurePolicy: Fail
   matchConstraints:
     namespaceSelector:

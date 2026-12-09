@@ -10,7 +10,7 @@ metadata:
       Containers must not run as root. runAsNonRoot must be true on the pod or
       on every container. A container-level setting wins over the pod-level one.
 spec:
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]
   failurePolicy: Fail
   matchConstraints:
     namespaceSelector:

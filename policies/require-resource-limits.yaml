@@ -11,7 +11,7 @@ metadata:
       one workload cannot starve the others and the scheduler can place pods.
       CPU limits are left out on purpose, they only throttle.
 spec:
-  validationActions: [Warn, Audit]
+  validationActions: [Deny, Audit]
   failurePolicy: Fail
   matchConstraints:
     namespaceSelector:
