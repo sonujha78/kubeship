@@ -69,7 +69,7 @@ The original plan had more parts than were built. This table is the honest state
 | Argo CD, app-of-apps, ApplicationSet, self-heal, rollback | Built and tested | Drift, deleted resource, and `git revert` demonstrations |
 | Metrics, alert rules, dashboards | Built and tested | A real alert fired and reached Alertmanager |
 | Centralised logs (Loki and Alloy) | Built and tested | Exact line counts verified end to end |
-| Kyverno policies (non-root, resource limits, no `latest` tag) | Built and tested | 8 dry-run checks in warn and in deny mode |
+| Kyverno policies (non-root, resource limits, no `latest` tag) | Built and tested | 8 dry-run checks in warn and in deny mode (a later re-run failed after the cluster had been restarted, see [Troubleshooting](#14-troubleshooting)) |
 | NetworkPolicies (default deny plus allow rules) | Built and tested | Negative tests: blocked paths time out, allowed paths work |
 | ingress-nginx | Installed with `make`, **not** managed by Argo CD | See [Roadmap](#17-roadmap) |
 | HorizontalPodAutoscaler | Template only. Disabled by default, schema-validated, **never run** | Needs metrics-server |
@@ -735,6 +735,7 @@ Data in the PostgreSQL and Loki volumes is lost with the cluster.
 | Grafana restarts at every Argo CD refresh | The chart generated a random admin password at each render | Pin `grafana.adminPassword` |
 | Kyverno does not enforce a `ClusterPolicy` | Kyverno 1.20 no longer runs the legacy policy types | Use `ValidatingPolicy` (CEL) |
 | Pod creation denied in `dev` or `staging` | A Kyverno policy matched | Read the message: it names the policy. Fix the manifest |
+| `make policy-test` fails with `failed calling webhook "vpol.validate.kyverno.svc-fail"` | The API server cannot reach Kyverno. Seen once, after the kind node containers and the Kyverno pods had been restarted. The policies use `failurePolicy: Fail`, so new pods in `dev` and `staging` are rejected until the webhook answers. The cause was not investigated | Check the Kyverno pods, the `kyverno-svc` endpoints and the admission controller log. `failurePolicy: Ignore` would trade safety for availability |
 | `docker` reports a name or port conflict on 5434, 6380, 18080 | Another local service uses it | Change the host ports in `docker-compose.yml` |
 
 ---
@@ -757,6 +758,7 @@ These are real problems hit while building the project.
 12. **Retired projects are still in tutorials.** ingress-nginx was retired in March 2026, and the project documents the choice and the plan.
 13. **A pasted shell block does not stop at `false`.** A chart download timed out, the version variable stayed empty, and empty values were written into the Application files. Guards now check the result before writing, and a check that prints nothing or `0` is never read as a pass.
 14. **Counts beat impressions.** Sending exactly 9 requests and finding exactly 9 log lines proved the whole log pipeline.
+15. **A webhook that fails closed can block the cluster it protects.** After the cluster nodes had been restarted, the API server could not reach the Kyverno webhook and the policy tests failed with `failed calling webhook`. This is the `failurePolicy: Fail` trade-off from the security section, seen in practice. kube-controller-manager also logged a few `Unauthorized` errors (8 lines in 24 hours) while syncing a StatefulSet and EndpointSlices. Neither problem was investigated before the cluster was deleted.
 
 ---
 
